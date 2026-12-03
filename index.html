@@ -69,7 +69,7 @@ const sessDay=s=>Number.isInteger(s.day)?s.day:S.history.length%3;
 const dayOfHist=(x,i)=>Number.isInteger(x.day)?x.day:i%3;
 const parseIso=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
-const VERSION='1.0.3',VERSION_DATE='2026-12-03';
+const VERSION='1.0.4',VERSION_DATE='2026-12-03';
 // Spacing: one rest day between workouts (next one 2 days later). The second rest day (next one 3 days later)
 // comes after the 3rd workout of a run, whichever workout that is: WORK, rest, WORK, rest, WORK, rest, rest.
 // A "run" is workouts spaced 2 days or less apart; skipping days breaks the run and starts it over.
@@ -176,8 +176,10 @@ function setup(){
  let h=`<h1>Phase &amp; units</h1><div class="card"><label>Phase</label><select onchange="S.phase=+this.value;save();render()">${PH.map((x,i)=>`<option value="${i}" ${i==S.phase?'selected':''}>${x.n}</option>`).join('')}</select>
  <label>Unit</label><select onchange="S.unit=this.value;save();render()"><option ${S.unit=='kg'?'selected':''}>kg</option><option ${S.unit=='lb'?'selected':''}>lb</option></select></div>
  <div class="card mu" style="font-size:14px">Working weights are automatic: each lift continues from your last workout and adds weight after a clean 5×5. To change a weight for the current workout, tap the weight at the top of the exercise.</div>
- <div class="card"><h2>Rest-timer chime</h2><button class="big" onclick="bell()">Play test chime</button>
- <div class="mu" style="font-size:13px;margin-top:8px">Tap this once to enable sound. When you log a set, the app starts a quiet rest-timer audio track that rings the bell when the rest ends, so it should still sound with the screen off (your phone may show a "Rest timer" player on the lock screen). Keep the volume up and don't close the page.</div></div>
+ <div class="card"><h2>Rest-timer chime</h2><button class="big" onclick="testChime(0)">Play test chime now</button>
+ <div class="row" style="margin-top:8px"><button onclick="testChime(10)">Chime in 10 s</button><button onclick="testChime(30)">Chime in 30 s</button></div>
+ <div id="testmsg" class="mu" style="text-align:center;margin-top:8px;min-height:20px">${testMsg}</div>
+ <div class="mu" style="font-size:13px;margin-top:8px">To test with the screen off: tap "Chime in 10 s" or "30 s", then lock your phone right away. The tests use the same audio track the real rest timer uses, so they always work, any number of times. Keep the volume up and the ringer switch on ring, and don't close the page. Your phone may show a "Rest timer" player on the lock screen.</div></div>
  <button class="p big" onclick="save();view='home';render()">Done</button>
  <div class="mu" style="text-align:center;font-size:12px;margin:12px 0">Version ${VERSION} · ${VERSION_DATE}</div>`;
  app.innerHTML=h;
@@ -372,6 +374,26 @@ function startRestAudio(sec){
   const p=a.play();if(p&&p.catch)p.catch(()=>{if(restAudio===a)restAudio=null});   // blocked → fall back to the in-page bell
   if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'Rest timer',artist:'Reg Park 5×5'});
  }catch(e){restAudio=null}}
+// Test chime: the same silence-then-bell track the rest timer uses (sec = delay; 0 = ring now). Always creates a fresh
+// audio element inside your tap, so it works every time and doesn't touch a real rest timer that's running.
+let testAudio=null,testUrl=null,testTimer=null,testEnd=0,testMsg='';
+function setTestMsg(m){testMsg=m;const el=$('testmsg');if(el)el.textContent=m}
+function testChime(sec){
+ clearInterval(testTimer);testEnd=0;
+ try{if(testAudio)testAudio.pause()}catch(e){}
+ if(testUrl){URL.revokeObjectURL(testUrl);testUrl=null}
+ unlockAudio();
+ try{testUrl=URL.createObjectURL(new Blob([makeRestWav(sec)],{type:'audio/wav'}));
+  const a=new Audio(testUrl);testAudio=a;
+  const p=a.play();if(p&&p.catch)p.catch(()=>{if(testAudio!==a)return;setTestMsg('Audio was blocked. Tap the button again.');if(!sec)bell()});
+  if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:'Test chime',artist:'Reg Park 5×5'});
+ }catch(e){setTestMsg('Could not play audio: '+e.message);if(!sec)bell();return}
+ if(sec>0){testEnd=Date.now()+sec*1000;setTestMsg('Chime in '+sec+' s — lock your screen now');testTimer=setInterval(testTick,250)}
+ else setTestMsg('Playing test chime…')}
+function testTick(){
+ if(!testEnd)return;const left=Math.ceil((testEnd-Date.now())/1000);
+ if(left>0)setTestMsg('Chime in '+left+' s — lock your screen now');
+ else{clearInterval(testTimer);testEnd=0;setTestMsg('Chime time reached. Did you hear it?')}}
 function stopRestAudio(){
  if(restAudio){try{restAudio.pause()}catch(e){}restAudio=null}
  if(restUrl){URL.revokeObjectURL(restUrl);restUrl=null}}

@@ -45,15 +45,15 @@ label{display:block;font-size:14px;color:var(--mu);margin:8px 0 4px}
 <main id="app"></main>
 <script>
 const EX={
- squat:{n:'Back Squat',s:5,r:5,rest:180,inc:5,tempo:'2-1-1-0',wu:1,cue:'Rack with safety bars. Brace before each rep.'},
- bench:{n:'Bench Press',s:5,r:5,rest:180,inc:2.5,tempo:'2-1-1-0',wu:1,cue:'Use a spotter or safeties.'},
- dead:{n:'Deadlift',s:5,r:5,rest:180,inc:5,tempo:'1-1-1-0',wu:1,cue:'Fast initial pull. Brace hard.'},
- ohp:{n:'Standing Overhead Press',s:5,r:5,rest:150,inc:2.5,cue:'Rest 2–3 min.'},
- row:{n:'Barbell Row',s:5,r:5,rest:150,inc:2.5,cue:'Rest 2–3 min.'},
- curl:{n:'Barbell Curl',s:3,r:5,rest:120,inc:2.5},
- dips:{n:'Weighted Dips',s:3,r:5,rest:120,inc:2.5},
- pull:{n:'High Pulls',s:3,r:5,rest:120,inc:2.5},
- calf:{n:'Standing Calf Raise',s:5,r:10,rest:90,inc:5}
+ squat:{n:'Back Squat',s:5,r:5,rest:180,tempo:'2-1-1-0',wu:1,cue:'Rack with safety bars. Brace before each rep.'},
+ bench:{n:'Bench Press',s:5,r:5,rest:180,tempo:'2-1-1-0',wu:1,cue:'Use a spotter or safeties.'},
+ dead:{n:'Deadlift',s:5,r:5,rest:180,tempo:'1-1-1-0',wu:1,cue:'Fast initial pull. Brace hard.'},
+ ohp:{n:'Standing Overhead Press',s:5,r:5,rest:150,cue:'Rest 2–3 min.'},
+ row:{n:'Barbell Row',s:5,r:5,rest:150,cue:'Rest 2–3 min.'},
+ curl:{n:'Barbell Curl',s:3,r:5,rest:120},
+ dips:{n:'Weighted Dips',s:3,r:5,rest:120},
+ pull:{n:'High Pulls',s:3,r:5,rest:120},
+ calf:{n:'Standing Calf Raise',s:5,r:10,rest:90}
 };
 const PH=[
  {n:'Phase 1: Foundation',len:'~3 months',ex:['squat','bench','dead']},
@@ -69,7 +69,7 @@ const sessDay=s=>Number.isInteger(s.day)?s.day:S.history.length%3;
 const dayOfHist=(x,i)=>Number.isInteger(x.day)?x.day:i%3;
 const parseIso=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
-const VERSION='1.0.4',VERSION_DATE='2026-12-03';
+const VERSION='1.0.5',VERSION_DATE='2026-12-21';
 // Spacing: one rest day between workouts (next one 2 days later). The second rest day (next one 3 days later)
 // comes after the 3rd workout of a run, whichever workout that is: WORK, rest, WORK, rest, WORK, rest, rest.
 // A "run" is workouts spaced 2 days or less apart; skipping days breaks the run and starts it over.
@@ -113,7 +113,6 @@ const app=$('app');
 let view=S.sess?'work':'home';
 const fmt=w=>(+w).toString();
 const step=()=>S.unit==='kg'?2.5:5;
-const incOf=k=>S.unit==='kg'?EX[k].inc:EX[k].inc*2;
 const round=w=>Math.round(w/step())*step();
 const DEF={squat:40,bench:30,dead:50,ohp:20,row:30,curl:15,dips:0,pull:20,calf:40};
 const wt=k=>(S.weights[k]===''||S.weights[k]==null)?(S.unit==='kg'?DEF[k]:DEF[k]*2):S.weights[k];
@@ -142,7 +141,7 @@ function home(){
  if(S.sess){const q=S.sess;
   h+=`<div class="hist"><b>${new Date(q.t0).toLocaleDateString()}</b> · ${PH[q.phase].n} <span class="pill" style="color:var(--ac);border-color:var(--ac)">In progress</span><div class="mu">${q.ex.map(k=>{const r=q.res[k],d=r.filter(Boolean).length;return `${EX[k].n} ${fmt(wt(k))}${S.unit} ${r.filter(x=>x=='ok').length}/${r.length}${d?'':' (not started)'}`}).join(' · ')}</div></div>`}
  h+=n?S.history.slice(-8).reverse().map(x=>`<div class="hist"><b>${x.date}</b> · ${x.phase}<div class="mu">${x.lines}</div></div>`).join(''):(S.sess?'':'<div class="mu">Nothing yet.</div>');
- h+=`</div><div class="card mu" style="font-size:13px"><b>Rules:</b> Complete all reps on every set → add ${S.unit==='kg'?'2.5 kg to upper / 5 kg to lower':'5 lb to upper / 10 lb to lower'} next time. Missed reps → repeat the weight (up to 3 attempts, then drop 10%). Move to the next phase once you stall on the current one. Aim for 3 workouts a week with a rest day between sessions; optional Zone 2 cardio on a rest day.</div><div class="mu" style="text-align:center;font-size:12px;margin:8px 0">Reg Park 5×5 · v${VERSION} · ${VERSION_DATE}</div>`;
+ h+=`</div><div class="card mu" style="font-size:13px"><b>Rules:</b> Complete all reps on every set → add ${step()} ${S.unit} to the lift next time. Missed reps → repeat the weight (up to 3 attempts, then drop 10%). Move to the next phase once you stall on the current one. Aim for 3 workouts a week with a rest day between sessions; optional Zone 2 cardio on a rest day.</div><div class="mu" style="text-align:center;font-size:12px;margin:8px 0">Reg Park 5×5 · v${VERSION} · ${VERSION_DATE}</div>`;
  app.innerHTML=h;
 }
 const pad=n=>String(n).padStart(2,'0');
@@ -407,7 +406,7 @@ function finish(){
   {S.last=S.last||{};S.last[k]={phase:s.phase,w,iso:isoOf(new Date()),sets:r.filter(x=>x=='ok').length+'/'+r.length}}
   const reps=r.map(x=>x=='ok'?EX[k].r:x?+x.split(':')[1]:'–').join(',');
   lines.push(`${EX[k].n} ${fmt(w)}${S.unit} ${r.filter(x=>x=='ok').length}/${r.length}${ok?'':' (reps: '+reps+')'}`);
-  if(ok){S.fails[k]=0;S.weights[k]=+(w+incOf(k)).toFixed(2);summary.push(`${EX[k].n}: all sets done → ${fmt(S.weights[k])} ${S.unit} next time`)}
+  if(ok){S.fails[k]=0;S.weights[k]=+(w+step()).toFixed(2);summary.push(`${EX[k].n}: all sets done → ${fmt(S.weights[k])} ${S.unit} next time`)}
   else{S.fails[k]=(S.fails[k]||0)+1;
    if(S.fails[k]>=3){S.weights[k]=Math.max(0,round(w*.9));S.fails[k]=0;summary.push(`${EX[k].n}: 3 failed attempts → drop 10% to ${fmt(S.weights[k])} ${S.unit} and rebuild`)}
    else summary.push(`${EX[k].n}: missed reps → repeat ${fmt(w)} ${S.unit} (attempt ${S.fails[k]} of 3)`)}

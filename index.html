@@ -69,7 +69,7 @@ const sessDay=s=>Number.isInteger(s.day)?s.day:S.history.length%3;
 const dayOfHist=(x,i)=>Number.isInteger(x.day)?x.day:i%3;
 const parseIso=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
-const VERSION='1.0.5',VERSION_DATE='2026-12-21';
+const VERSION='1.0.6',VERSION_DATE='2026-12-25';
 // Spacing: one rest day between workouts (next one 2 days later). The second rest day (next one 3 days later)
 // comes after the 3rd workout of a run, whichever workout that is: WORK, rest, WORK, rest, WORK, rest, rest.
 // A "run" is workouts spaced 2 days or less apart; skipping days breaks the run and starts it over.
@@ -192,14 +192,14 @@ function orderFor(phase,n){const r=n%3,main=MAIN.slice(r).concat(MAIN.slice(0,r)
 let previewN=0,previewDate='';
 function openPreview(k){previewN=SCHEDN[k];previewDate=k;view='preview';render();window.scrollTo(0,0)}
 function preview(){
- const ex=orderFor(S.phase,previewN),bar=PLATES[S.unit].bar;
+ const ex=orderFor(S.phase,previewN);
  let h=`<div class="row sp" style="flex:none"><button onclick="view='home';render()" style="flex:none">‹ Home</button><span class="mu" style="text-align:right">Preview · read-only</span></div>
  <h1 style="margin-top:12px">${DAYS[previewN%3]}</h1><div class="mu">${previewDate} · ${PH[S.phase].n}</div>`;
  ex.forEach((k,i)=>{const e=EX[k],w=+wt(k);
   h+=`<div class="card"><div class="mu" style="text-align:center">Exercise ${i+1} of ${ex.length}</div><h1 style="text-align:center">${e.n}</h1>
   <div class="w">${fmt(w)}<small> ${S.unit}</small></div>${plateView(k,w,true)}
   <div class="mu" style="text-align:center;margin:12px 0">${e.s} × ${e.r}${e.tempo?' · tempo '+e.tempo:''} · rest ${e.rest>=150&&e.rest<180?'2–3 min':e.rest>=120?e.rest/60+' min':e.rest+' s'}${e.cue?'<br>'+e.cue:''}</div>`;
-  if(e.wu){const w5=Math.max(bar,round(w*.5)),w7=Math.max(bar,round(w*.7));
+  if(e.wu){const bar=barOf(k),w5=Math.max(bar,round(w*.5)),w7=Math.max(bar,round(w*.7));
    h+=`<div class="note"><b>Warm-up (not counted)</b><br>Set 1 · 5 × ${fmt(w5)} ${S.unit} (50%)${plateView(k,w5,true)}Set 2 · 5 × ${fmt(w7)} ${S.unit} (70%)${plateView(k,w7,true)}</div>`}
   h+=`</div>`});
  h+=`<div class="mu" style="text-align:center">Weights are your current working weights and may change after your next workout.</div>
@@ -223,7 +223,7 @@ function work(){
  <div class="card"><h1 style="text-align:center">${e.n}</h1>${(S.last||{})[k]?`<div class="mu" style="text-align:center;font-size:13px">Last trained: ${PH[S.last[k].phase].n.split(':')[0]} · ${fmt(S.last[k].w)} ${S.unit} · ${S.last[k].sets} sets · ${S.last[k].iso}</div>`:`<div class="mu" style="text-align:center;font-size:13px">Not trained yet</div>`}
 `;
  h+=`<div class="mu" style="text-align:center;margin:12px 0">${e.s} × ${e.r}${e.tempo?' · tempo '+e.tempo:''} · rest ${e.rest>=150&&e.rest<180?'2–3 min':e.rest>=120?e.rest/60+' min':e.rest+' s'}${e.cue?'<br>'+e.cue:''}</div>`;
- if(e.wu&&!r.some(Boolean)){const bar=PLATES[S.unit].bar,w5=Math.max(bar,round(wt(k)*.5)),w7=Math.max(bar,round(wt(k)*.7));
+ if(e.wu&&!r.some(Boolean)){const bar=barOf(k),w5=Math.max(bar,round(wt(k)*.5)),w7=Math.max(bar,round(wt(k)*.7));
   h+=`<div class="note"><b>Warm-up (not counted)</b><br>Set 1 · 5 × ${fmt(w5)} ${S.unit} (50%)${plateView(k,w5,true)}Set 2 · 5 × ${fmt(w7)} ${S.unit} (70%)${plateView(k,w7,true)}</div>`}
  h+=`<h2 style="text-align:center;margin:16px 0 0">Working weight</h2>
  <div class="w"><input type="number" inputmode="decimal" step="${step()}" value="${wt(k)}" aria-label="Working weight" style="width:170px;font-size:44px;font-weight:800;text-align:center;padding:4px" onchange="S.weights['${k}']=snapW('${k}',+this.value||0);save();render()"><small> ${S.unit}</small></div>
@@ -243,19 +243,28 @@ function work(){
  updateRest();
 }
 // Typed weights on barbell lifts snap DOWN to the nearest weight the plates can make (bar + pairs of the smallest plate).
-function snapW(k,v){v=Math.max(0,v);const bar=PLATES[S.unit].bar;
+function snapW(k,v){v=Math.max(0,v);const bar=barOf(k);
  if(!BARLIFTS.includes(k)||v<bar)return v;
  return +(bar+Math.floor((v-bar)/step()+1e-9)*step()).toFixed(2)}
 const BARLIFTS=['squat','bench','dead','ohp','row','curl','pull'];
 const PLATES={lb:{bar:45,set:[45,35,25,10,5,2.5]},kg:{bar:20,set:[25,20,15,10,5,2.5,1.25]}};
 const PCOL=['#2f6fd6','#e3b92c','#2fae60','#8a929c','#d9483b','#e9ecef','#b06ad8'];
 const PTXT=['#fff','#222','#fff','#fff','#fff','#222','#fff'];
-function addP(k,d){const cfg=PLATES[S.unit];S.weights[k]=Math.max(cfg.bar,Math.round((Math.max(+wt(k),cfg.bar)+2*d)*100)/100);save();render()}
+// Lifts that can use a light bar. The choice is remembered per lift (stored as a flag, so it survives a unit change).
+const LIGHTBAR_LIFTS=['curl'],LIGHTBAR={lb:15,kg:7};
+function barOf(k){return S.lightBar&&S.lightBar[k]?LIGHTBAR[S.unit]:PLATES[S.unit].bar}
+function setBar(k,light){S.lightBar=S.lightBar||{};S.lightBar[k]=light;S.weights[k]=snapW(k,+wt(k));save();render()}
+function barPicker(k){
+ if(!LIGHTBAR_LIFTS.includes(k))return '';
+ const on=!!(S.lightBar&&S.lightBar[k]);
+ const b=(light,w)=>`<button class="${on===light?'p':''}" aria-pressed="${on===light}" onclick="setBar('${k}',${light})">${w} ${S.unit} bar</button>`;
+ return `<div class="row" style="margin-top:10px">${b(false,PLATES[S.unit].bar)}${b(true,LIGHTBAR[S.unit])}</div>`}
+function addP(k,d){const cfg={bar:barOf(k)};S.weights[k]=Math.max(cfg.bar,Math.round((Math.max(+wt(k),cfg.bar)+2*d)*100)/100);save();render()}
 function plateView(k,tot,ro){
  if(!BARLIFTS.includes(k))return '';
- const cfg=PLATES[S.unit],total=tot??+wt(k),u=S.unit,mx=cfg.set[0];
+ const cfg={bar:barOf(k),set:PLATES[S.unit].set},total=tot??+wt(k),u=S.unit,mx=cfg.set[0];
  if(total<cfg.bar&&ro)return `<div class="mu">Below the bar weight.</div>`;
- if(total<cfg.bar)return `<div class="mu" style="text-align:center;margin:10px 0">Less than the ${cfg.bar} ${u} bar.</div><button class="big" onclick="addP('${k}',0)">Set to empty bar</button>`;
+ if(total<cfg.bar)return `${barPicker(k)}<div class="mu" style="text-align:center;margin:10px 0">Less than the ${cfg.bar} ${u} bar.</div><button class="big" onclick="addP('${k}',0)">Set to empty bar</button>`;
  let rem=Math.round((total-cfg.bar)/2*100)/100;const used=[];
  cfg.set.forEach(p=>{while(rem>=p-1e-9){used.push(p);rem=Math.round((rem-p)*100)/100}});
  const off=rem>0?Math.round(rem*2*100)/100:0;
@@ -269,7 +278,7 @@ function plateView(k,tot,ro){
  used.forEach(p=>{const w=dim(p).w*sc;pl+=plate(p,xr,1);xr+=w+1.5;pl+=plate(p,xl-w,0);xl-=w+1.5});
  const tray=cfg.set.map((p,i)=>{const s=34+34*Math.sqrt(p/mx);
   return `<button onclick="addP('${k}',${p})" title="Add a ${p} ${u} plate to each side" style="padding:6px;flex:none;display:grid;place-items:center;gap:2px;min-width:64px"><svg width="${s}" height="${s}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="${PCOL[i%PCOL.length]}" stroke="#0007" stroke-width="3"/><circle cx="50" cy="50" r="30" fill="none" stroke="#0004" stroke-width="3"/><circle cx="50" cy="50" r="9" fill="#111"/><text x="50" y="30" text-anchor="middle" font-size="20" font-weight="800" fill="${PTXT[i%PTXT.length]}">${p}</text></svg><span class="mu" style="font-size:12px">+${p} ×2</span></button>`}).join('');
- return `<svg viewBox="0 0 460 140" style="width:100%;height:auto;margin-top:8px" role="img" aria-label="Barbell plate diagram">
+ return `${ro?'':barPicker(k)}<svg viewBox="0 0 460 140" style="width:100%;height:auto;margin-top:8px" role="img" aria-label="Barbell plate diagram">
  <rect x="0" y="65" width="460" height="10" fill="#b8c0c9"/><rect x="148" y="52" width="164" height="36" rx="4" fill="none"/>
  <rect x="142" y="50" width="8" height="40" rx="2" fill="#6b7480"/><rect x="310" y="50" width="8" height="40" rx="2" fill="#6b7480"/>
  <rect x="170" y="58" width="120" height="24" rx="5" fill="#2b3138" stroke="#9aa3ad"/><text x="230" y="75" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">${cfg.bar} ${u} bar</text>
